@@ -1,0 +1,165 @@
+# manager_bot.py
+
+import telebot
+from telebot import types
+import time
+import threading
+
+# ====== CONFIG ======
+BOT_TOKEN = "8402483844:AAGJDntAbSj3HRxQ5-kGxT5lILvZ-xsUZjw"
+ADMIN_ID = 7562899666   # <-- Apna Telegram numeric ID daalo
+# ====================
+
+bot = telebot.TeleBot(BOT_TOKEN, parse_mode="Markdown")
+
+# Store forwarded messages mapping
+user_message_map = {}
+
+# ==============================
+# START COMMAND
+# ==============================
+
+@bot.message_handler(commands=['start'])
+def start_message(message):
+    username = message.from_user.first_name
+
+    welcome_text = f"""
+HELLO, {username} 👋🏻 Iam *RIYA* From *LANCER SURESHOT 🎯*
+Now, You Can Tell Your Problem ! ✅
+
+*1. DEPOSIT & WITHDRAWAL*🏧
+*2. LOSS RECOVER* ⚠️
+*3. GAME RULES*♨️
+*4. V.I.P CHANNEL*🎁
+*5. GIFT CODE*🧧
+"""
+
+    bot.send_message(message.chat.id, welcome_text)
+
+# ==============================
+# HANDLE CUSTOMER MESSAGE (ALL TYPES ALLOWED)
+# ==============================
+
+@bot.message_handler(
+    func=lambda message: message.chat.id != ADMIN_ID,
+    content_types=['text', 'photo', 'video', 'voice', 'audio', 'document', 'sticker']
+)
+def handle_customer_message(message):
+
+    # Forward message to admin
+    forwarded = bot.forward_message(
+        ADMIN_ID,
+        message.chat.id,
+        message.message_id
+    )
+
+    # Save mapping (admin message id → user id)
+    user_message_map[forwarded.message_id] = message.chat.id
+
+    # Send confirmation to user
+    confirm_msg = bot.send_message(
+        message.chat.id,
+        "*✅ Message delivered. Admin is handling it.*"
+    )
+
+    # Delete after 2 seconds
+    def delete_message():
+        time.sleep(2)
+        try:
+            bot.delete_message(message.chat.id, confirm_msg.message_id)
+        except:
+            pass
+
+    threading.Thread(target=delete_message).start()
+
+# ==============================
+# ADMIN REPLY SYSTEM (ALL TYPES)
+# ==============================
+
+@bot.message_handler(
+    func=lambda message: message.chat.id == ADMIN_ID and message.reply_to_message,
+    content_types=['text', 'photo', 'video', 'voice', 'audio', 'document', 'sticker']
+)
+def admin_reply(message):
+
+    replied_msg_id = message.reply_to_message.message_id
+
+    if replied_msg_id in user_message_map:
+        user_id = user_message_map[replied_msg_id]
+
+        try:
+            # TEXT (Bold)
+            if message.content_type == 'text':
+                bot.send_message(
+                    user_id,
+                    f"*{message.text}*"
+                )
+
+            # PHOTO
+            elif message.content_type == 'photo':
+                bot.send_photo(
+                    user_id,
+                    message.photo[-1].file_id,
+                    caption=f"*{message.caption}*" if message.caption else None
+                )
+
+            # VIDEO
+            elif message.content_type == 'video':
+                bot.send_video(
+                    user_id,
+                    message.video.file_id,
+                    caption=f"*{message.caption}*" if message.caption else None
+                )
+
+            # VOICE
+            elif message.content_type == 'voice':
+                bot.send_voice(
+                    user_id,
+                    message.voice.file_id
+                )
+
+            # AUDIO
+            elif message.content_type == 'audio':
+                bot.send_audio(
+                    user_id,
+                    message.audio.file_id,
+                    caption=f"*{message.caption}*" if message.caption else None
+                )
+
+            # DOCUMENT
+            elif message.content_type == 'document':
+                bot.send_document(
+                    user_id,
+                    message.document.file_id,
+                    caption=f"*{message.caption}*" if message.caption else None
+                )
+
+            # STICKER
+            elif message.content_type == 'sticker':
+                bot.send_sticker(
+                    user_id,
+                    message.sticker.file_id
+                )
+
+        except Exception as e:
+            print("Error sending admin reply:", e)
+# ==============================
+# MESSAGE EDIT WARNING
+# ==============================
+
+@bot.edited_message_handler(func=lambda message: True)
+def edited_message_warning(message):
+    try:
+        bot.send_message(
+            message.chat.id,
+            "*⚠️ Message changes are not supported.\nPlease, send a new message with any corrections.*"
+        )
+    except:
+        pass
+
+# ==============================
+# RUN BOT
+# ==============================
+
+print("Bot is running...")
+bot.infinity_polling()
